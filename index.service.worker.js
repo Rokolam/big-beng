@@ -4,7 +4,7 @@
 // Incrementing CACHE_VERSION will kick off the install event and force
 // previously cached resources to be updated from the network.
 /** @type {string} */
-const CACHE_VERSION = '1797801062|4274804';
+const CACHE_VERSION = '1797803851|5326776';
 /** @type {string} */
 const CACHE_PREFIX = 'BIG BENG-sw-cache-';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
