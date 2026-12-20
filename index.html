@@ -40,8 +40,19 @@ body {
 	font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
+html, body {
+	position: fixed;
+	inset: 0;
+	overflow: hidden;
+}
+
+/* Canvas fisso sopra la pagina: la sua misura non spinge piu' la pagina (su iOS, tornando in verticale, un canvas
+   piu' alto della pagina la faceva scorrere e il gioco si rimisurava di continuo: plancia su e giu'). */
 #canvas {
 	display: block;
+	position: fixed;
+	top: 0;
+	left: 0;
 }
 
 #canvas:focus {
@@ -172,7 +183,7 @@ body {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":5130764,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":5131260,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
@@ -188,6 +199,30 @@ window.bbSafeArea = function () {
 		standalone: window.matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || window.navigator.standalone === true,
 	});
 };
+
+// Rotazione su iOS: la misura finale della pagina e le aree sicure arrivano in ritardo, a volte senza un ultimo
+// evento resize (tornando in verticale il gioco restava con le misure dell'orizzontale). Dopo ogni rotazione si
+// rimanda «resize» qualche volta, cosi' il canvas rilegge la misura vera.
+(function () {
+	let timers = [];
+	function kick() {
+		timers.forEach(clearTimeout);
+		timers = [120, 400, 900].map(function (ms) {
+			return setTimeout(function () { window.dispatchEvent(new Event('resize')); }, ms);
+		});
+	}
+	window.addEventListener('orientationchange', kick);
+	if (screen.orientation && screen.orientation.addEventListener) {
+		screen.orientation.addEventListener('change', kick);
+	}
+	if (window.visualViewport) {
+		let last = '';
+		window.visualViewport.addEventListener('resize', function () {
+			const now = (window.innerWidth > window.innerHeight) ? 'land' : 'port';
+			if (now !== last) { last = now; kick(); }
+		});
+	}
+})();
 
 (function () {
 	const statusOverlay = document.getElementById('status');
