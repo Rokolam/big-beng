@@ -183,7 +183,7 @@ html, body {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":5131260,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":5225000,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
@@ -198,6 +198,77 @@ window.bbSafeArea = function () {
 		dpr: window.devicePixelRatio || 1,
 		standalone: window.matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || window.navigator.standalone === true,
 	});
+};
+
+// Gioco online (M4): invito, copia e indirizzo. Godot legge l'esito con JavaScriptBridge.eval("window.bbShareState"):
+// '' niente, 'pending' in corso, 'shared' condiviso, 'copied' copiato negli appunti, 'prompt' mostrato per copiarlo a
+// mano, 'abort' annullato dal giocatore. Vanno chiamate dal gestore del tocco (Web Share e appunti vogliono un gesto).
+window.bbShareState = '';
+window.bbCopy = function (text) {
+	window.bbShareState = 'pending';
+	function legacy() {
+		// execCommand('copy') con un campo nascosto: vecchi Safari e pagine senza permesso per navigator.clipboard
+		let ok = false;
+		try {
+			const area = document.createElement('textarea');
+			area.value = text;
+			area.setAttribute('readonly', '');
+			area.style.cssText = 'position:fixed;top:0;left:0;opacity:0;pointer-events:none;';
+			document.body.appendChild(area);
+			area.select();
+			area.setSelectionRange(0, text.length);
+			ok = document.execCommand('copy');
+			area.remove();
+		} catch (e) {
+			ok = false;
+		}
+		if (ok) {
+			window.bbShareState = 'copied';
+		} else {
+			window.prompt('Copia:', text);
+			window.bbShareState = 'prompt';
+		}
+	}
+	if (navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext) {
+		navigator.clipboard.writeText(text).then(function () { window.bbShareState = 'copied'; }, legacy);
+	} else {
+		legacy();
+	}
+	return true;
+};
+window.bbShare = function (url, title, text) {
+	window.bbShareState = 'pending';
+	const data = { title: title, text: text, url: url };
+	if (navigator.share && (!navigator.canShare || navigator.canShare(data))) {
+		try {
+			navigator.share(data).then(function () { window.bbShareState = 'shared'; }, function (err) {
+				if (err && err.name === 'AbortError') {
+					window.bbShareState = 'abort';
+				} else {
+					window.bbCopy(url); // gesto scaduto o condivisione negata: almeno negli appunti
+				}
+			});
+			return true;
+		} catch (e) {
+			// cade sulla copia
+		}
+	}
+	window.bbCopy(url);
+	return true;
+};
+// Toglie un parametro (?stanza=ABCD) dall'indirizzo senza ricaricare: un ricaricamento non rientra per sbaglio.
+window.bbDropParam = function (key) {
+	try {
+		const u = new URL(window.location.href);
+		if (!u.searchParams.has(key)) {
+			return false;
+		}
+		u.searchParams.delete(key);
+		window.history.replaceState(window.history.state, '', u.pathname + (u.search ? u.search : '') + u.hash);
+		return true;
+	} catch (e) {
+		return false;
+	}
 };
 
 // Rotazione su iOS: la misura finale della pagina e le aree sicure arrivano in ritardo, a volte senza un ultimo
