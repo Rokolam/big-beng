@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="it">
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+		<meta name="theme-color" content="#070912">
+		<title>BIG BENG! · Sei offline</title>
+		<style>
+html, body {
+	margin: 0;
+	min-height: 100%;
+	background: radial-gradient(ellipse at 38% 30%, rgba(59, 29, 94, 0.55), rgba(7, 9, 18, 0) 70%), #070912;
+	color: #eef1ff;
+	font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+main {
+	max-width: 30rem;
+	margin: 0 auto;
+	padding: calc(3rem + env(safe-area-inset-top, 0px)) 1.5rem 2rem;
+	text-align: center;
+}
+
+h1 {
+	font-weight: 900;
+	letter-spacing: 0.04em;
+	margin: 0 0 1.5rem;
+}
+
+h1 span {
+	color: #ffc94d;
+}
+
+p {
+	color: #a9b3d6;
+	line-height: 1.5;
+}
+
+button {
+	margin-top: 2rem;
+	min-height: 48px;
+	padding: 0 2rem;
+	border: 0;
+	border-radius: 12px;
+	background: #5b4dff;
+	color: #ffffff;
+	font: inherit;
+	font-weight: 700;
+}
+		</style>
+	</head>
+	<body>
+		<main>
+			<h1>BIG BENG<span>!</span></h1>
+			<p>Sei offline. La prima volta il gioco va scaricato con la connessione attiva; dopo funziona anche senza rete (ma le partite online no).</p>
+			<button type="button">Riprova</button>
+		</main>
+		<script>
+document.querySelector('button').addEventListener('click', () => {
+	window.location.reload();
+});
+		</script>
+	</body>
+</html>
