@@ -4,7 +4,7 @@
 // Incrementing CACHE_VERSION will kick off the install event and force
 // previously cached resources to be updated from the network.
 /** @type {string} */
-const CACHE_VERSION = '1797803851|5326776';
+const CACHE_VERSION = '1797806694|7573576';
 /** @type {string} */
 const CACHE_PREFIX = 'BIG BENG-sw-cache-';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
@@ -164,3 +164,27 @@ self.addEventListener('message', (event) => {
 	});
 });
 
+
+// bb-push (BIG BENG!, M9)
+self.addEventListener('push', (event) => {
+	let msg = {};
+	try { msg = event.data ? event.data.json() : {}; } catch (e) { msg = { body: event.data ? event.data.text() : '' }; }
+	const data = msg.data || {};
+	event.waitUntil(self.registration.showNotification(msg.title || 'BIG BENG!', {
+		body: msg.body || '', icon: 'index.192x192.png', badge: 'favicon-32.png', data,
+		tag: data.kind === 'invite' ? 'invite-' + (data.room || '') : (data.kind || 'bb'), renotify: true,
+	}));
+});
+self.addEventListener('notificationclick', (event) => {
+	event.notification.close();
+	const data = event.notification.data || {};
+	const url = new URL(data.room ? './?stanza=' + encodeURIComponent(data.room) : './', self.registration.scope).href;
+	event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+		for (const c of list) {
+			if ('focus' in c) {
+				return c.focus().then((w) => (data.room && w && 'navigate' in w ? w.navigate(url) : w));
+			}
+		}
+		return self.clients.openWindow(url);
+	}));
+});

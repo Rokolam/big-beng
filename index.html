@@ -183,7 +183,7 @@ html, body {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":6870700,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":6891356,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
@@ -257,6 +257,40 @@ window.bbShare = function (url, title, text) {
 	return true;
 };
 // Toglie un parametro (?stanza=ABCD) dall'indirizzo senza ricaricare: un ricaricamento non rientra per sbaglio.
+// [M9] Notifiche Web Push. Godot chiama bbPushSubscribe(chiave VAPID) dentro il tocco e poi legge bbPushState:
+// "pending", "denied", "unsupported", "nokey", "error" oppure il JSON dell'iscrizione da mandare al server.
+window.bbPushState = '';
+window.bbPushSubscribe = function (vapid) {
+	if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+		window.bbPushState = 'unsupported';
+		return false;
+	}
+	if (!vapid) { window.bbPushState = 'nokey'; return true; }
+	window.bbPushState = 'pending';
+	function key(b64) {
+		const pad = '='.repeat((4 - (b64.length % 4)) % 4);
+		const raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
+		const out = new Uint8Array(raw.length);
+		for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+		return out;
+	}
+	Notification.requestPermission().then(function (perm) {
+		if (perm !== 'granted') { window.bbPushState = 'denied'; return null; }
+		return navigator.serviceWorker.ready.then(function (reg) {
+			return reg.pushManager.getSubscription().then(function (old) {
+				return old || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key(vapid) });
+			});
+		}).then(function (sub) { window.bbPushState = JSON.stringify(sub.toJSON()); });
+	}).catch(function (err) { console.error('Notifiche:', err); window.bbPushState = 'error'; });
+	return true;
+};
+window.bbPushOff = function () {
+	if (!('serviceWorker' in navigator)) return false;
+	navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); })
+		.then(function (sub) { if (sub) sub.unsubscribe(); }).catch(function () {});
+	return true;
+};
+
 window.bbDropParam = function (key) {
 	try {
 		const u = new URL(window.location.href);
