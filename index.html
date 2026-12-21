@@ -224,7 +224,7 @@ html, body {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":6939208,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":6939656,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
@@ -258,16 +258,28 @@ document.addEventListener('fullscreenchange', bbLockLandscape);
 // «Cerca aggiornamenti» (menu principale): chiede al service worker se c'e' una versione pubblicata piu' nuova.
 // bbUpdateState: 'checking' -> 'found' (nuova versione pronta in attesa) | 'none' | 'offline' | 'error'.
 window.bbUpdateState = '';
-window.bbCheckUpdate = function () {
+window.bbLatestVersion = '';
+window.bbCheckUpdate = function (mine) {
 	window.bbUpdateState = 'checking';
 	if (!navigator.onLine) { window.bbUpdateState = 'offline'; return true; }
+	// Prima il numero pubblicato (version.txt, mai dalla cache): se e' diverso da quello del gioco aperto e non c'e'
+	// una versione in attesa, la copia sul telefono e' guasta -> 'stale' (si svuota la cache e si ricarica).
+	fetch('version.txt?n=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; })
+		.then(function (v) { window.bbLatestVersion = (v || '').trim(); }).catch(function () {})
+		.then(function () { bbCheckWorker(mine); });
+	return true;
+};
+function bbCheckWorker(mine) {
+	const stale = function () {
+		return mine && window.bbLatestVersion && window.bbLatestVersion !== mine;
+	};
 	if (!('serviceWorker' in navigator)) { window.bbUpdateState = 'none'; return true; }
 	navigator.serviceWorker.getRegistration().then(function (reg) {
-		if (!reg) { window.bbUpdateState = 'none'; return; }
+		if (!reg) { window.bbUpdateState = stale() ? 'stale' : 'none'; return; }
 		if (reg.waiting) { window.bbUpdateState = 'found'; return; }
 		return reg.update().then(function () {
 			const nw = reg.installing || reg.waiting;
-			if (!nw) { window.bbUpdateState = 'none'; return; }
+			if (!nw) { window.bbUpdateState = stale() ? 'stale' : 'none'; return; }
 			if (nw.state === 'installed') { window.bbUpdateState = 'found'; return; }
 			nw.addEventListener('statechange', function () {
 				if (nw.state === 'installed') window.bbUpdateState = 'found';
@@ -275,6 +287,12 @@ window.bbCheckUpdate = function () {
 			});
 		});
 	}).catch(function (err) { console.error('Aggiornamento:', err); window.bbUpdateState = 'error'; });
+}
+// Copia guasta: via le cache del gioco, poi ricarica (il service worker riscarica tutto dalla rete).
+window.bbHardReload = function () {
+	caches.keys().then(function (keys) {
+		return Promise.all(keys.filter(function (k) { return k.indexOf('sw-cache') >= 0; }).map(function (k) { return caches.delete(k); }));
+	}).catch(function () {}).then(function () { window.location.reload(); });
 	return true;
 };
 // Ripiego se Godot non vede la versione in attesa: le dice di subentrare e ricarica la pagina.
