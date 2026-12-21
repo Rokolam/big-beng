@@ -470,6 +470,29 @@ window.bbDropParam = function (key) {
 		initializing = false;
 	}
 
+	// All'avvio: se una versione nuova e' gia' scaricata e in attesa, subentra subito e la pagina si ricarica
+	// con quella (prima del gioco: niente da salvare). Cosi' basta riaprire l'app per avere l'ultima versione.
+	function bbBootUpdate(go) {
+		if (!('serviceWorker' in navigator) || !navigator.serviceWorker.controller) { go(); return; }
+		let done = false;
+		const proceed = function () { if (!done) { done = true; go(); } };
+		setTimeout(proceed, 1500); // getRegistration a volte non risponde: si parte comunque
+		navigator.serviceWorker.getRegistration().then(function (reg) {
+			if (done) return;
+			if (reg && reg.waiting) {
+				done = true;
+				statusHint.textContent = 'Aggiornamento alla versione nuova…';
+				navigator.serviceWorker.addEventListener('controllerchange', function () { window.location.reload(); });
+				reg.waiting.postMessage('update');
+				setTimeout(function () { window.location.reload(); }, 4000);
+				return;
+			}
+			proceed();
+			if (reg) reg.update().catch(function () {}); // la prossima apertura trovera' la nuova gia' pronta
+		}).catch(proceed);
+	}
+
+	bbBootUpdate(function () {
 	const missing = Engine.getMissingFeatures({
 		threads: GODOT_THREADS_ENABLED,
 	});
@@ -522,6 +545,7 @@ window.bbDropParam = function (key) {
 			setStatusMode('hidden');
 		}, displayFailureNotice);
 	}
+	});
 }());
 		</script>
 	</body>
