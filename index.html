@@ -183,9 +183,7 @@ html, body {
 	0%, 25% { transform: rotate(0deg); }
 	55%, 100% { transform: rotate(90deg); }
 }
-@media (orientation: portrait) and (pointer: coarse) {
-	#bb-rotate { display: flex; }
-}
+/* (1.2.4) si gioca anche in verticale: il velo resta nel file ma non si mostra piu' */
 
 @media (prefers-reduced-motion: reduce) {
 	#bb-rotate .phone { animation: none; transform: rotate(90deg); }
@@ -224,7 +222,7 @@ html, body {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":6948392,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":6954972,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
@@ -246,13 +244,12 @@ window.bbSafeArea = function () {
 // mano, 'abort' annullato dal giocatore. Vanno chiamate dal gestore del tocco (Web Share e appunti vogliono un gesto).
 // Android (app installata o schermo intero): blocca la rotazione in orizzontale al primo tocco. iPhone non lo
 // permette: li' resta il velo «Gira il telefono».
+// (1.2.4) niente blocco: il telefono gira come vuole il giocatore (orizzontale o verticale).
 function bbLockLandscape() {
 	try {
-		if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(function () {});
+		if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock();
 	} catch (e) { /* non supportato */ }
 }
-bbLockLandscape();
-window.addEventListener('pointerdown', bbLockLandscape, { once: true, capture: true });
 document.addEventListener('fullscreenchange', bbLockLandscape);
 
 // «Cerca aggiornamenti» (menu principale): chiede al service worker se c'e' una versione pubblicata piu' nuova.
@@ -366,6 +363,13 @@ window.bbShare = function (url, title, text) {
 // [M9] Notifiche Web Push. Godot chiama bbPushSubscribe(chiave VAPID) dentro il tocco e poi legge bbPushState:
 // "pending", "denied", "unsupported", "nokey", "error" oppure il JSON dell'iscrizione da mandare al server.
 window.bbPushState = '';
+// (1.2.4) Solo il permesso, dal tocco su «Attiva» nel menu principale: l'iscrizione la fa poi PushSetup quando
+// l'account e la chiave del server sono pronti (a permesso dato non serve un altro gesto).
+window.bbPushAsk = function () {
+	if (typeof Notification === 'undefined' || !('serviceWorker' in navigator)) return false;
+	try { Notification.requestPermission(); } catch (e) { return false; }
+	return true;
+};
 window.bbPushSubscribe = function (vapid) {
 	if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
 		window.bbPushState = 'unsupported';

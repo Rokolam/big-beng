@@ -34,7 +34,7 @@
   }
  ],
  "name": "BIG BENG!",
- "orientation": "landscape",
+ "orientation": "any",
  "start_url": "./index.html",
  "short_name": "BIG BENG!",
  "lang": "it",
