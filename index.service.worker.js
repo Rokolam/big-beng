@@ -4,7 +4,7 @@
 // Incrementing CACHE_VERSION will kick off the install event and force
 // previously cached resources to be updated from the network.
 /** @type {string} */
-const CACHE_VERSION = '1797953280|6448820';
+const CACHE_VERSION = '1797955208|7038230';
 /** @type {string} */
 const CACHE_PREFIX = 'BIG BENG-sw-cache-';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
@@ -21,7 +21,7 @@ const CACHEABLE_FILES = ["index.wasm","index.pck"];
 const FULL_CACHE = CACHED_FILES.concat(CACHEABLE_FILES);
 
 self.addEventListener('install', (event) => {
-	event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(CACHED_FILES.map((f) => new Request(f, { cache: 'reload' })))));
+	event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(CACHED_FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {
@@ -33,7 +33,7 @@ self.addEventListener('activate', (event) => {
 	).then(function () {
 		// Enable navigation preload if available.
 		return ('navigationPreload' in self.registration) ? self.registration.navigationPreload.enable() : Promise.resolve();
-	}));
+	}).then(() => self.clients.claim()));
 });
 
 /**
@@ -144,14 +144,14 @@ self.addEventListener(
 
 self.addEventListener('message', (event) => {
 	// No cross origin
-	if (event.origin !== self.origin) {
+	if (event.origin && event.origin !== self.origin) {
 		return;
 	}
 	const id = event.source.id || '';
 	const msg = event.data || '';
 	// Ensure it's one of our clients.
 	self.clients.get(id).then(function (client) {
-		if (!client) {
+		if (!client && msg !== 'update') {
 			return; // Not a valid client.
 		}
 		if (msg === 'claim') {

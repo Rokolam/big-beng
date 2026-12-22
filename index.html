@@ -222,7 +222,7 @@ html, body {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":6962100,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":6962212,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
@@ -528,7 +528,19 @@ window.bbDropParam = function (key) {
 		}).catch(proceed);
 	}
 
+	// (1.2.7) Il service worker nuovo subentra da solo appena scaricato: prima che parta il gioco si ricarica subito,
+	// a gioco aperto Godot mostra «Nuova versione disponibile» (bbSwapped) e ricarica al tocco.
+	window.bbSwapped = false;
+	window.bbStarted = false;
+	if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+		navigator.serviceWorker.addEventListener('controllerchange', function () {
+			window.bbSwapped = true;
+			if (!window.bbStarted) window.location.reload();
+		});
+	}
+
 	bbBootUpdate(function () {
+	window.bbStarted = true;
 	const missing = Engine.getMissingFeatures({
 		threads: GODOT_THREADS_ENABLED,
 	});
